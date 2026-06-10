@@ -7,6 +7,31 @@ and calls a calculator tool (on its own initiative) for overage math.
 
 Design rationale and tradeoffs: see [DECISIONS.md](DECISIONS.md).
 
+## Architecture
+
+```mermaid
+flowchart TD
+    C[Client] -- "POST /query" --> M["main.py<br/>FastAPI endpoint"]
+
+    subgraph S["startup (lifespan, runs once)"]
+        KB["kb.py<br/>6 docs: id, last_updated, topic, text"] --> I["ingest.py<br/>embed docs + upsert"]
+        I --> Q[("Qdrant<br/>in-memory")]
+    end
+
+    M --> R["retrieval.py<br/>embed query, top-k = 4"]
+    Q --> R
+    R --> G{"top score >= 0.20?"}
+    G -- "no: obvious miss,<br/>skip the LLM call" --> X["refusal<br/>'I don't know', sources = []"]
+    G -- yes --> D["per-topic recency dedup<br/>(conflict resolution:<br/>stale PRICING-001 dropped,<br/>unrelated topics kept)"]
+    D --> A["agent.py<br/>gpt-4o-mini, temperature 0,<br/>grounding prompt = backstop"]
+    A -- "tool_choice = auto,<br/>args come from retrieved docs" --> T["calculate_overage<br/>(calls_made, free_limit, price_per_call)"]
+    T --> A
+    A --> P["answer + cited sources<br/>(intersected with retrieved ids)"]
+    X --> O["JSON response:<br/>answer, sources, tool_calls trace"]
+    P --> O
+    O --> C
+```
+
 ## Run
 
 Requires [uv](https://docs.astral.sh/uv/) and an OpenAI API key.
