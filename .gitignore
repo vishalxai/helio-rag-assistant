@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Working notes
+decision_testing.md
+
+# Secrets
+.env
+
+# Storage
+qdrant_storage/
+
+# Assignment brief (not part of the submission)
+Coding-Task.pdf
